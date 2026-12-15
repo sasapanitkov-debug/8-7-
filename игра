@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>BlockCraft 3D</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { width:100%; height:100%; overflow:hidden; background:#000; font-family:Arial,sans-serif; touch-action:none; user-select:none; }
+#game { position:fixed; inset:0; }
+.overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; background:rgba(0,0,0,0.78); color:#fff; z-index:10; gap:12px; }
+.hidden { display:none !important; }
+button { padding:12px 28px; font-size:18px; background:#4CAF50; color:#fff; border:none;
+  border-radius:8px; cursor:pointer; min-width:200px; }
+button:active { transform:scale(0.97); }
+#hud { position:fixed; inset:0; pointer-events:none; z-index:5; }
+#crosshair { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  color:#fff; font-size:24px; opacity:0.7; }
+#hotbar { position:absolute; bottom:12px; left:50%; transform:translateX(-50%);
+  display:flex; gap:4px; background:rgba(0,0,0,0.4); padding:4px; border-radius:6px; }
+.slot { width:44px; height:44px; background:rgba(255,255,255,0.2); border:2px solid #555;
+  border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:10px; color:#fff; }
+.slot.active { border-color:#fff; background:rgba(255,255,255,0.4); }
+#info { position:absolute; top:8px; left:8px; color:#fff; font-size:12px;
+  background:rgba(0,0,0,0.4); padding:4px 8px; border-radius:4px; }
+#hpBar { position:absolute; bottom:70px; left:50%; transform:translateX(-50%);
+  width:220px; height:22px; background:rgba(0,0,0,0.5); border:2px solid #333;
+  border-radius:4px; overflow:hidden; }
+#hpFill { height:100%; width:100%; background:linear-gradient(90deg,#c62828,#ef5350); transition:width 0.15s; }
+#hpText { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  color:#fff; font-size:12px; font-weight:bold; text-shadow:1px 1px 2px #000; }
+#bossBar { position:absolute; top:40px; left:50%; transform:translateX(-50%);
+  width:60%; max-width:500px; text-align:center; color:#fff; }
+#bossName { font-size:16px; font-weight:bold; text-shadow:2px 2px 4px #000; margin-bottom:4px; }
+#bossHpOuter { height:16px; background:rgba(0,0,0,0.6); border:2px solid #440066;
+  border-radius:3px; overflow:hidden; }
+#bossHpFill { height:100%; width:100%; background:linear-gradient(90deg,#7b1fa2,#e91e63); transition:width 0.2s; }
+#touchControls { position:fixed; inset:0; z-index:6; pointer-events:none; }
+#joystick { position:absolute; bottom:90px; left:30px; width:130px; height:130px; border-radius:50%;
+  background:rgba(255,255,255,0.15); border:2px solid rgba(255,255,255,0.3);
+  pointer-events:auto; touch-action:none; }
+#joystickKnob { position:absolute; top:50%; left:50%; width:55px; height:55px; border-radius:50%;
+  background:rgba(255,255,255,0.5); transform:translate(-50%,-50%); pointer-events:none; }
+#jumpBtn, #breakBtn, #placeBtn, #attackBtn { position:absolute; width:70px; height:70px; border-radius:50%;
+  background:rgba(255,255,255,0.25); border:2px solid rgba(255,255,255,0.5); color:#fff; font-size:28px;
+  display:flex; align-items:center; justify-content:center; pointer-events:auto; touch-action:none; user-select:none; }
+#jumpBtn { bottom:200px; right:30px; }
+#attackBtn { bottom:200px; right:110px; background:rgba(220,40,40,0.35); border-color:rgba(255,80,80,0.7); }
+#breakBtn { bottom:110px; right:110px; }
+#placeBtn { bottom:110px; right:30px; }
+#damageFlash { position:fixed; inset:0; pointer-events:none; background:rgba(255,0,0,0); z-index:4; transition:background 0.1s; }
+#damageFlash.hit { background:rgba(255,0,0,0.4); }
+@media (orientation:landscape) {
+  #joystick { bottom:40px; left:30px; }
+  #jumpBtn { bottom:130px; right:30px; }
+  #attackBtn { bottom:130px; right:110px; }
+  #breakBtn { bottom:50px; right:110px; }
+  #placeBtn { bottom:50px; right:30px; }
+  #hpBar { bottom:56px; }
+  #hotbar { bottom:4px; }
+}
+/* CSS-поворот на 90° (если orientation.lock недоступен, например iOS) */
+body.rotated #game {
+  position:fixed; top:0; left:100vw;
+  width:100vh; height:100vw;
+  transform:rotate(90deg); transform-origin:left top;
+}
+body.rotated #hud,
+body.rotated #touchControls {
+  position:fixed; top:0; left:100vw;
+  width:100vh; height:100vw;
+  transform:rotate(90deg); transform-origin:left top;
+}
+body.rotated #touchControls #joystick { bottom:40px; left:30px; }
+body.rotated #touchControls #jumpBtn { bottom:130px; right:30px; }
+body.rotated #touchControls #attackBtn { bottom:130px; right:110px; }
+body.rotated #touchControls #breakBtn { bottom:50px; right:110px; }
+body.rotated #touchControls #placeBtn { bottom:50px; right:30px; }
+body.rotated #hud #hpBar { bottom:56px; }
+body.rotated #hud #hotbar { bottom:4px; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="damageFlash"></div>
+
+<div id="menu" class="overlay">
+  <h1>BlockCraft 3D</h1>
+  <button id="startBtn">Играть</button>
+  <button id="cheatsBtn">Читы</button>
+  <p id="cheatStatus">Читы: выключены</p>
+  <p id="bossStatus">Боссы: 0 / 3</p>
+</div>
+
+<div id="pauseMenu" class="overlay hidden">
+  <h2>Пауза</h2>
+  <button id="resumeBtn">Продолжить</button>
+  <button id="backToMenuBtn">В меню</button>
+</div>
+
+<div id="deathScreen" class="overlay hidden">
+  <h1 style="color:#f44">Ты погиб</h1>
+  <p id="deathCause">Причина: —</p>
+  <button id="respawnBtn">Возродиться</button>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="crosshair">+</div>
+  <div id="hpBar"><div id="hpFill"></div><span id="hpText">20/20</span></div>
+  <div id="bossBar" class="hidden">
+    <div id="bossName">Босс</div>
+    <div id="bossHpOuter"><div id="bossHpFill"></div></div>
+  </div>
+  <div id="hotbar"></div>
+  <div id="info">Блоков: 0 | Биом: —</div>
+</div>
+
+<div id="touchControls" class="hidden">
+  <div id="joystick"><div id="joystickKnob"></div></div>
+  <div id="jumpBtn">⤒</div>
+  <div id="attackBtn">⚔</div>
+  <div id="breakBtn">⛏</div>
+  <div id="placeBtn">▣</div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ===== КОНСТАНТЫ ===== */
+const CHUNK = 16, WH = 32;
+const PLAYER_HEIGHT = 2.0;
+const EYE_HEIGHT = 1.7;
+const B = { AIR:0, GRASS:1, DIRT:2, STONE:3, SAND:4, WOOD:5, LEAVES:6, SNOW:7, BEDROCK:9 };
+const COL = { [B.GRASS]:0x4caf50, [B.DIRT]:0x8b5a2b, [B.STONE]:0x888888, [B.SAND]:0xf4e2a1,
+  [B.WOOD]:0x8b6b3d, [B.LEAVES]:0x2e7d32, [B.SNOW]:0xffffff, [B.BEDROCK]:0x333333 };
+
+/* ===== СЦЕНА ===== */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 50, 130);
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.getElementById('game').appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+const sun = new THREE.DirectionalLight(0xffffff, 1);
+sun.position.set(50, 100, 50); scene.add(sun);
+
+/* ===== ТЕКСТУРЫ ===== */
+function pixTex(color, size=16) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const ctx = c.getContext('2d'); const col = new THREE.Color(color);
+  for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
+    const s = 0.85 + Math.random()*0.3;
+    ctx.fillStyle = `rgb(${(col.r*255*s)|0},${(col.g*255*s)|0},${(col.b*255*s)|0})`;
+    ctx.fillRect(x, y, 1, 1);
+  }
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; return t;
+}
+const blockMats = {};
+for (const [id, c] of Object.entries(COL)) blockMats[id] = new THREE.MeshLambertMaterial({ map: pixTex(c) });
+
+/* ===== МИР ===== */
+function heightAt(x, z) {
+  return Math.floor(10 + Math.sin(x*0.1)*4 + Math.cos(z*0.13)*3 + Math.sin((x+z)*0.05)*5);
+}
+function biomeAt(x, z) {
+  const h = heightAt(x, z), t = Math.sin(x*0.02) + Math.cos(z*0.02);
+  if (h > 18) return 'snow';
+  if (t < -0.8) return 'desert';
+  if (t > 0.8) return 'forest';
+  return 'plains';
+}
+const world = new Map();
+function setBlock(x,y,z,id) { const k=`${x},${y},${z}`; if (id===B.AIR) world.delete(k); else world.set(k,id); }
+function getBlock(x,y,z) { return world.get(`${x},${y},${z}`) || B.AIR; }
+
+function genChunk(cx, cz) {
+  for (let x=cx*CHUNK; x<(cx+1)*CHUNK; x++) for (let z=cz*CHUNK; z<(cz+1)*CHUNK; z++) {
+    const h = heightAt(x, z), bi = biomeAt(x, z);
+    for (let y=0; y<=h; y++) {
+      let id;
+      if (y===h) id = bi==='desert'?B.SAND:bi==='snow'?B.SNOW:B.GRASS;
+      else if (y>h-3) id = bi==='desert'?B.SAND:B.DIRT;
+      else if (y===0) id = B.BEDROCK;
+      else id = B.STONE;
+      setBlock(x,y,z,id);
+    }
+    if ((bi==='forest'||bi==='plains') && Math.random()<0.02 && getBlock(x,h+1,z)===B.AIR) {
+      const th = 3 + (Math.random()*3|0);
+      for (let ty=1; ty<=th; ty++) setBlock(x,h+ty,z,B.WOOD);
+      for (let dx=-2; dx<=2; dx++) for (let dz=-2; dz<=2; dz++) for (let dy=0; dy<2; dy++)
+        if (Math.abs(dx)+Math.abs(dz)<4 && getBlock(x+dx,h+th+dy,z+dz)===B.AIR)
+          setBlock(x+dx,h+th+dy,z+dz,B.LEAVES);
+    }
+  }
+  buildChunk(cx, cz);
+}
+function buildChunk(cx, cz) {
+  const old = scene.getObjectByName(`c_${cx}_${cz}`);
+  if (old) scene.remove(old);
+  const g = new THREE.Group(); g.name = `c_${cx}_${cz}`;
+  const geo = new THREE.BoxGeometry(1,1,1);
+  const b = {};
+  for (let x=cx*CHUNK; x<(cx+1)*CHUNK; x++) for (let z=cz*CHUNK; z<(cz+1)*CHUNK; z++)
+    for (let y=0; y<WH; y++) {
+      const id = getBlock(x,y,z); if (id===B.AIR) continue;
+      const vis = getBlock(x+1,y,z)===B.AIR||getBlock(x-1,y,z)===B.AIR||
+        getBlock(x,y+1,z)===B.AIR||getBlock(x,y-1,z)===B.AIR||
+        getBlock(x,y,z+1)===B.AIR||getBlock(x,y,z-1)===B.AIR;
+      if (!vis) continue;
+      (b[id] ||= []).push([x,y,z]);
+    }
+  for (const [id, pos] of Object.entries(b)) {
+    const m = new THREE.InstancedMesh(geo, blockMats[id], pos.length);
+    const d = new THREE.Object3D();
+    pos.forEach(([x,y,z],i) => { d.position.set(x+0.5,y+0.5,z+0.5); d.updateMatrix(); m.setMatrixAt(i,d.matrix); });
+    m.instanceMatrix.needsUpdate = true; g.add(m);
+  }
+  scene.add(g);
+}
+for (let cx=-2; cx<=2; cx++) for (let cz=-2; cz<=2; cz++) genChunk(cx, cz);
+
+/* ===== ИГРОК ===== */
+const player = {
+  pos: new THREE.Vector3(0, 25, 0), vel: new THREE.Vector3(), onGround: false,
+  yaw: 0, pitch: 0, hp: 20, maxHp: 20, attackCooldown: 0, invuln: 0,
+  selectedSlot: 0, cheats: false, bossesKilled: { dragon:false, wither:false, guardian:false },
+  inventory: [
+    { name:'Трава', id:B.GRASS, count:64 }, { name:'Камень', id:B.STONE, count:64 },
+    { name:'Дерево', id:B.WOOD, count:32 }, { name:'Песок', id:B.SAND, count:32 },
+    { name:'Земля', id:B.DIRT, count:64 }
+  ]
+};
+
+/* ===== ВРАГИ ===== */
+const enemies = [];
+const enemyDefs = {
+  zombie:  { hp:20, color:0x3a7a3a, size:[0.6,1.8,0.6], speed:2.5, dmg:3, name:'Зомби' },
+  skeleton:{ hp:20, color:0xdddddd, size:[0.6,1.8,0.6], speed:2.2, dmg:2, name:'Скелет' },
+  creeper: { hp:20, color:0x22aa22, size:[0.6,1.6,0.6], speed:3.0, dmg:12, name:'Крипер' },
+  spider:  { hp:16, color:0x442200, size:[0.9,0.5,0.9], speed:3.5, dmg:2, name:'Паук' }
+};
+const bossDefs = {
+  dragon:  { hp:200, color:0x1a0022, emissive:0x6600aa, size:[5,3,7], speed:4, dmg:6, name:'Эндер-дракон' },
+  wither:  { hp:300, color:0x222222, emissive:0x880000, size:[3,3,3], speed:3, dmg:8, name:'Иссушитель' },
+  guardian:{ hp:400, color:0x225555, emissive:0x00ffaa, size:[4,4,4], speed:2.5, dmg:10, name:'Древний страж' }
+};
+let activeBoss = null, bossesSpawned = false;
+
+function spawnEnemy(type, x, z) {
+  const isBoss = type in bossDefs;
+  const def = isBoss ? bossDefs[type] : enemyDefs[type];
+  const [w,h,d] = def.size;
+  const mat = new THREE.MeshLambertMaterial({ color: def.color });
+  if (isBoss) { mat.emissive = new THREE.Color(def.emissive); mat.emissiveIntensity = 0.6; }
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  const gy = heightAt(Math.floor(x), Math.floor(z)) + 1 + h/2;
+  mesh.position.set(x, gy, z);
+  scene.add(mesh);
+  const e = { mesh, type, isBoss, hp:def.hp, maxHp:def.hp, speed:def.speed, dmg:def.dmg,
+    name:def.name, atkCd:0, wanderDir:new THREE.Vector3(Math.random()-0.5,0,Math.random()-0.5).normalize(),
+    wanderT:0 };
+  enemies.push(e);
+  if (isBoss) activeBoss = e;
+  return e;
+}
+function spawnRandomEnemy() {
+  const t = ['zombie','skeleton','creeper','spider'][Math.random()*4|0];
+  const a = Math.random()*Math.PI*2, d = 15 + Math.random()*10;
+  spawnEnemy(t, player.pos.x + Math.cos(a)*d, player.pos.z + Math.sin(a)*d);
+}
+function spawnAllBosses() {
+  if (bossesSpawned) return; bossesSpawned = true;
+  spawnEnemy('dragon', 30, 30);
+  spawnEnemy('wither', -30, 30);
+  spawnEnemy('guardian', 0, -40);
+}
+
+/* ===== УПРАВЛЕНИЕ ===== */
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code==='Escape') togglePause(); if (e.code==='KeyF') attack(); });
+addEventListener('keyup', e => keys[e.code] = false);
+let dragging=false, lx=0, ly=0;
+const tLook = { active:false, lx:0, ly:0 };
+const canvas = renderer.domElement;
+canvas.addEventListener('pointerdown', e => { if (e.pointerType==='mouse') { dragging=true; lx=e.clientX; ly=e.clientY; canvas.requestPointerLock?.(); }});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType==='mouse' && dragging) {
+    player.yaw -= (e.clientX-lx)*0.005; player.pitch -= (e.clientY-ly)*0.005;
+    player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch)); lx=e.clientX; ly=e.clientY;
+  } else if (e.pointerType==='touch' && tLook.active) {
+    player.yaw -= (e.clientX-tLook.lx)*0.006; player.pitch -= (e.clientY-tLook.ly)*0.006;
+    player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch)); tLook.lx=e.clientX; tLook.ly=e.clientY;
+  }
+});
+canvas.addEventListener('touchstart', e => {
+  for (const t of e.changedTouches) if (t.clientX > innerWidth*0.4 && !tLook.active) { tLook.active=true; tLook.lx=t.clientX; tLook.ly=t.clientY; }
+}, { passive:true });
+canvas.addEventListener('touchend', () => tLook.active = false);
+
+const joy = document.getElementById('joystick'), knob = document.getElementById('joystickKnob');
+let joyV = { x:0, y:0 };
+function jHand(e) {
+  const r = joy.getBoundingClientRect(), t = e.touches ? e.touches[0] : e;
+  let dx = t.clientX-(r.left+r.width/2), dy = t.clientY-(r.top+r.height/2);
+  const m = r.width/2, l = Math.hypot(dx,dy);
+  if (l>m) { dx=dx/l*m; dy=dy/l*m; }
+  knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joyV.x = dx/m; joyV.y = dy/m;
+}
+joy.addEventListener('touchstart', e => { e.preventDefault(); jHand(e); }, { passive:false });
+joy.addEventListener('touchmove', e => { e.preventDefault(); jHand(e); }, { passive:false });
+joy.addEventListener('touchend', () => { joyV.x = joyV.y = 0; knob.style.transform = 'translate(-50%,-50%)'; });
+
+document.getElementById('jumpBtn').addEventListener('touchstart', e => { e.preventDefault(); keys['Space']=true; });
+document.getElementById('jumpBtn').addEventListener('touchend', e => { e.preventDefault(); keys['Space']=false; });
+document.getElementById('breakBtn').addEventListener('touchstart', e => { e.preventDefault(); breakBlock(); });
+document.getElementById('placeBtn').addEventListener('touchstart', e => { e.preventDefault(); placeBlock(); });
+document.getElementById('attackBtn').addEventListener('touchstart', e => { e.preventDefault(); attack(); });
+
+/* ===== АТАКА ===== */
+function attack() {
+  if (player.attackCooldown > 0) return;
+  player.attackCooldown = 0.4;
+  const dir = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+  const origin = camera.position.clone();
+  let closest = null, cd = 5;
+  for (const e of enemies) {
+    const to = e.mesh.position.clone().sub(origin), dist = to.length();
+    if (dist > cd) continue;
+    if (to.normalize().dot(dir) > 0.85) { closest = e; cd = dist; }
+  }
+  if (closest) {
+    closest.hp -= 5;
+    closest.mesh.position.add(closest.mesh.position.clone().sub(origin).normalize().multiplyScalar(1.2));
+    if (closest.hp <= 0) killEnemy(closest);
+  }
+}
+function killEnemy(e) {
+  scene.remove(e.mesh);
+  const i = enemies.indexOf(e); if (i>=0) enemies.splice(i, 1);
+  if (e.isBoss) {
+    player.bossesKilled[e.type] = true;
+    if (activeBoss === e) activeBoss = null;
+    const k = Object.values(player.bossesKilled).filter(Boolean).length;
+    document.getElementById('bossStatus').textContent = `Боссы: ${k} / 3`;
+    if (k === 3) alert('Все боссы побеждены! Читы разблокированы — зайди в меню → Читы → код DRAGON.');
+  }
+}
+
+/* ===== БЛОКИ ===== */
+function raycastBlock() {
+  const dir = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+  const o = camera.position.clone(); let prev = null;
+  for (let i=1; i<6; i++) {
+    const p = o.clone().add(dir.clone().multiplyScalar(i*0.5));
+    const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z), id = getBlock(x,y,z);
+    if (id !== B.AIR) return { x,y,z,prev,id };
+    prev = { x,y,z };
+  }
+  return null;
+}
+function breakBlock() {
+  const h = raycastBlock(); if (!h) return;
+  if (h.id === B.BEDROCK && !player.cheats) return;
+  setBlock(h.x,h.y,h.z,B.AIR);
+  const s = player.inventory.find(s => s.id === h.id); if (s) s.count++;
+  rebuild(h.x, h.z);
+}
+function placeBlock() {
+  const h = raycastBlock(); if (!h || !h.prev) return;
+  const s = player.inventory[player.selectedSlot]; if (!s || s.count <= 0) return;
+  const p = h.prev;
+  const sameXZ = Math.floor(player.pos.x) === p.x && Math.floor(player.pos.z) === p.z;
+  if (sameXZ && p.y >= Math.floor(player.pos.y) && p.y <= Math.floor(player.pos.y + PLAYER_HEIGHT)) return;
+  setBlock(p.x, p.y, p.z, s.id); s.count--;
+  rebuild(p.x, p.z);
+}
+function rebuild(x, z) {
+  const cx = Math.floor(x/CHUNK), cz = Math.floor(z/CHUNK);
+  buildChunk(cx, cz);
+}
+
+/* ===== ФИЗИКА ===== */
+function collides(x, y, z) {
+  const pts = [[x, y, z], [x, y + PLAYER_HEIGHT/2, z], [x, y + PLAYER_HEIGHT - 0.05, z]];
+  for (const [px, py, pz] of pts)
+    if (getBlock(Math.floor(px), Math.floor(py), Math.floor(pz)) !== B.AIR) return true;
+  return false;
+}
+function updatePlayer(dt) {
+  let mx = 0, mz = 0;
+  if (keys['KeyW']) mz -= 1;
+  if (keys['KeyS']) mz += 1;
+  if (keys['KeyA']) mx -= 1;
+  if (keys['KeyD']) mx += 1;
+  mx += joyV.x;
+  mz += joyV.y;
+  const l = Math.hypot(mx, mz);
+  if (l > 1) { mx /= l; mz /= l; }
+
+  const sp = player.cheats ? 12 : 5;
+  const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const rgt = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+  const mv = fwd.clone().multiplyScalar(-mz).add(rgt.clone().multiplyScalar(mx));
+  player.vel.x = mv.x * sp;
+  player.vel.z = mv.z * sp;
+
+  player.vel.y -= 25 * dt;
+  if (keys['Space'] && player.onGround) { player.vel.y = 9; player.onGround = false; }
+
+  const nx = player.pos.x + player.vel.x * dt;
+  if (!collides(nx, player.pos.y, player.pos.z)) player.pos.x = nx; else player.vel.x = 0;
+  const nz = player.pos.z + player.vel.z * dt;
+  if (!collides(player.pos.x, player.pos.y, nz)) player.pos.z = nz; else player.vel.z = 0;
+  const ny = player.pos.y + player.vel.y * dt;
+  if (!collides(player.pos.x, ny, player.pos.z)) { player.pos.y = ny; player.onGround = false; }
+  else { if (player.vel.y < 0) player.onGround = true; player.vel.y = 0; }
+
+  camera.position.copy(player.pos);
+  camera.position.y += EYE_HEIGHT;
+  camera.quaternion.setFromEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
+
+  if (player.attackCooldown > 0) player.attackCooldown -= dt;
+  if (player.invuln > 0) player.invuln -= dt;
+}
+
+/* ===== ВРАГИ ===== */
+let spawnT = 0;
+function updateEnemies(dt) {
+  spawnT -= dt;
+  if (spawnT <= 0 && enemies.filter(e => !e.isBoss).length < 8) { spawnT = 5; spawnRandomEnemy(); }
+  for (let i = enemies.length-1; i >= 0; i--) {
+    const e = enemies[i];
+    const to = player.pos.clone().sub(e.mesh.position); to.y = 0;
+    const dist = to.length();
+    const range = e.isBoss ? 40 : 15;
+    if (dist < range) {
+      to.normalize();
+      const spd = e.speed * (player.cheats ? 0.7 : 1);
+      const mv = to.multiplyScalar(spd * dt);
+      const nx = e.mesh.position.x + mv.x, nz = e.mesh.position.z + mv.z;
+      if (!collides(nx, e.mesh.position.y - 0.5, e.mesh.position.z)) e.mesh.position.x = nx;
+      if (!collides(e.mesh.position.x, e.mesh.position.y - 0.5, nz)) e.mesh.position.z = nz;
+      const gy = heightAt(Math.floor(e.mesh.position.x), Math.floor(e.mesh.position.z)) + 1 + e.mesh.geometry.parameters.height/2;
+      if (e.mesh.position.y > gy) e.mesh.position.y -= 5*dt; else e.mesh.position.y = gy;
+      e.mesh.rotation.y = Math.atan2(to.x, to.z);
+      e.atkCd -= dt;
+      if (dist < (e.isBoss ? 4 : 1.5) && e.atkCd <= 0) {
+        e.atkCd = e.isBoss ? 1.5 : 1;
+        if (e.type === 'creeper') { damagePlayer(e.dmg, 'Крипер взорвался'); killEnemy(e); continue; }
+        else damagePlayer(e.dmg, e.name);
+      }
+    } else {
+      e.wanderT -= dt;
+      if (e.wanderT <= 0) { e.wanderT = 2 + Math.random()*2; e.wanderDir.set(Math.random()-0.5,0,Math.random()-0.5).normalize(); }
+      const nx = e.mesh.position.x + e.wanderDir.x*e.speed*0.3*dt;
+      const nz = e.mesh.position.z + e.wanderDir.z*e.speed*0.3*dt;
+      if (!collides(nx, e.mesh.position.y-0.5, e.mesh.position.z)) e.mesh.position.x = nx;
+      if (!collides(e.mesh.position.x, e.mesh.position.y-0.5, nz)) e.mesh.position.z = nz;
+    }
+  }
+}
+
+/* ===== УРОН ===== */
+const flash = document.getElementById('damageFlash');
+function damagePlayer(amt, cause) {
+  if (player.invuln > 0 || !gameRunning) return;
+  player.hp -= amt; player.invuln = 0.6;
+  flash.classList.add('hit'); setTimeout(() => flash.classList.remove('hit'), 120);
+  updateHp();
+  if (player.hp <= 0) die(cause);
+}
+function updateHp() {
+  const p = Math.max(0, player.hp)/player.maxHp*100;
+  document.getElementById('hpFill').style.width = p + '%';
+  document.getElementById('hpText').textContent = `${Math.max(0, player.hp)}/${player.maxHp}`;
+}
+function die(cause) {
+  gameRunning = false;
+  document.getElementById('deathCause').textContent = 'Причина: ' + (cause || '—');
+  document.getElementById('deathScreen').classList.remove('hidden');
+  document.exitPointerLock?.();
+}
+function respawn() {
+  player.hp = player.maxHp; player.pos.set(0,25,0); player.vel.set(0,0,0);
+  updateHp(); document.getElementById('deathScreen').classList.add('hidden'); gameRunning = true;
+}
+
+/* ===== БОСС-БАР ===== */
+function updateBossBar() {
+  if (!activeBoss) { document.getElementById('bossBar').classList.add('hidden'); return; }
+  document.getElementById('bossBar').classList.remove('hidden');
+  document.getElementById('bossName').textContent = activeBoss.name;
+  document.getElementById('bossHpFill').style.width = Math.max(0, activeBoss.hp)/activeBoss.maxHp*100 + '%';
+}
+
+/* ===== HUD ===== */
+const hb = document.getElementById('hotbar');
+function renderHB() {
+  hb.innerHTML = '';
+  player.inventory.forEach((s, i) => {
+    const d = document.createElement('div');
+    d.className = 'slot' + (i === player.selectedSlot ? ' active' : '');
+    d.textContent = s.count; d.title = s.name;
+    hb.appendChild(d);
+  });
+}
+renderHB();
+addEventListener('wheel', e => {
+  if (document.getElementById('hud').classList.contains('hidden')) return;
+  player.selectedSlot = (player.selectedSlot + (e.deltaY > 0 ? 1 : -1) + player.inventory.length) % player.inventory.length;
+  renderHB();
+});
+
+/* ===== ПОВОРОТ ЭКРАНА ===== */
+let cssRotated = false;
+
+function applyCssRotate() {
+  if (innerWidth >= innerHeight) return;
+  if (cssRotated) return;
+  cssRotated = true;
+  document.body.classList.add('rotated');
+  setTimeout(() => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerHeight, innerWidth);
+  }, 50);
+}
+function removeCssRotate() {
+  if (!cssRotated) return;
+  cssRotated = false;
+  document.body.classList.remove('rotated');
+  setTimeout(() => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  }, 50);
+}
+function updateOrientation() {
+  if (!gameRunning) return;
+  if (innerHeight > innerWidth) applyCssRotate();
+  else removeCssRotate();
+}
+function tryNativeRotate() {
+  const el = document.documentElement;
+  if (el.requestFullscreen) {
+    el.requestFullscreen().then(() => {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => applyCssRotate());
+      } else applyCssRotate();
+    }).catch(() => applyCssRotate());
+  } else applyCssRotate();
+}
+addEventListener('orientationchange', () => setTimeout(updateOrientation, 250));
+
+/* ===== МЕНЮ / ЧИТЫ ===== */
+const menu = document.getElementById('menu'), pause = document.getElementById('pauseMenu');
+const hud = document.getElementById('hud'), tc = document.getElementById('touchControls');
+let gameRunning = false;
+
+document.getElementById('startBtn').onclick = () => {
+  tryNativeRotate();
+  menu.classList.add('hidden');
+  hud.classList.remove('hidden');
+  tc.classList.remove('hidden');
+  gameRunning = true;
+  updateHp();
+  spawnAllBosses();
+  setTimeout(updateOrientation, 400);
+};
+document.getElementById('cheatsBtn').onclick = () => {
+  const c = prompt('Код чита: KONAMI (сразу), DRAGON / 666 / GODMODE (после 3 боссов):');
+  if (!c) return;
+  const u = c.toUpperCase();
+  if (!['KONAMI','DRAGON','666','GODMODE'].includes(u)) { alert('Неверный код.'); return; }
+  const done = Object.values(player.bossesKilled).filter(Boolean).length;
+  if (u !== 'KONAMI' && done < 3) { alert('Сначала победи всех боссов!'); return; }
+  player.cheats = true;
+  document.getElementById('cheatStatus').textContent = 'Читы: ВКЛЮЧЕНЫ';
+  document.getElementById('cheatStatus').style.color = '#4caf50';
+  if (u === 'GODMODE') { player.maxHp = 200; player.hp = 200; updateHp(); }
+  alert('Читы активированы!');
+};
+document.getElementById('resumeBtn').onclick = () => { pause.classList.add('hidden'); gameRunning = true; };
+document.getElementById('backToMenuBtn').onclick = () => {
+  pause.classList.add('hidden'); hud.classList.add('hidden'); tc.classList.add('hidden');
+  menu.classList.remove('hidden'); gameRunning = false;
+  removeCssRotate();
+};
+document.getElementById('respawnBtn').onclick = respawn;
+function togglePause() {
+  if (!gameRunning) return;
+  pause.classList.toggle('hidden'); gameRunning = !gameRunning;
+  if (!gameRunning) document.exitPointerLock?.();
+}
+
+/* ===== RESIZE ===== */
+addEventListener('resize', () => {
+  if (cssRotated) {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerHeight, innerWidth);
+  } else {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  }
+  updateOrientation();
+});
+
+/* ===== ЦИКЛ ===== */
+let last = performance.now(), tick = 0;
+const info = document.getElementById('info');
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min((now - last)/1000, 0.1); last = now;
+  if (gameRunning) {
+    updatePlayer(dt); updateEnemies(dt); updateBossBar(); tick++;
+    if (tick % 30 === 0) {
+      const px = Math.floor(player.pos.x), pz = Math.floor(player.pos.z);
+      info.textContent = `Блоков: ${world.size} | Биом: ${biomeAt(px,pz)} | Врагов: ${enemies.length} | ${px},${Math.floor(player.pos.y)},${pz}`;
+    }
+  }
+  renderer.render(scene, camera);
+}
+loop(performance.now());
+</script>
+</body>
+</html>
